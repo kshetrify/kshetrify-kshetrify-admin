@@ -1,6 +1,10 @@
 import type { ApiRequest, ApiResult } from "@/api/request";
-import type { Bundle, BundleVersion, Festival, Lang, StatusPost } from "@/api/types";
+import type {
+  Bundle, BundleVersion, DocLang, Festival, Help, HelpInput, Highlight, Lang, LegalDocument, LegalInput, MessageKind, StatusPost,
+  Temple, VersionChange, VersionInput, VersionSettings,
+} from "@/api/types";
 import { todayIst } from "@/lib/dates";
+import { DEMO_CREDENTIALS } from "./credentials";
 import { textProblem } from "@/lib/i18nRules";
 import * as sample from "./data";
 
@@ -9,16 +13,26 @@ import * as sample from "./data";
  * example, hidden posts are not listed). Changes are kept in this browser.
  */
 type StoredBundle = Bundle & Pick<BundleVersion, "isPublished" | "notes" | "publishedAt">;
-type Db = { festivals: Festival[]; posts: StatusPost[]; bundles: StoredBundle[] };
+type Db = {
+  festivals: Festival[];
+  posts: StatusPost[];
+  bundles: StoredBundle[];
+  temples: Temple[];
+  highlights: Highlight[];
+  version: VersionSettings;
+  versionHistory: VersionChange[];
+  legal: Record<DocLang, LegalDocument>[];
+  help: Record<DocLang, Help>;
+};
 
 const STORE = "ks-demo-v1";
 let db: Db | null = null;
 
 function load(): Db {
   if (db) return db;
+  let saved: Partial<Db> = {};
   try {
-    const saved = localStorage.getItem(STORE);
-    if (saved) return (db = JSON.parse(saved) as Db);
+    saved = JSON.parse(localStorage.getItem(STORE) ?? "{}");
   } catch {
     /* unreadable: start again */
   }
@@ -27,6 +41,13 @@ function load(): Db {
     festivals: sample.festivals(),
     posts: sample.posts(),
     bundles: sample.bundles().map((b) => ({ ...b, isPublished: true, notes: null, publishedAt })),
+    temples: sample.temples(),
+    highlights: sample.highlights(),
+    version: sample.versionSettings(),
+    versionHistory: [],
+    legal: sample.legal(),
+    help: sample.help(),
+    ...saved,
   });
 }
 
@@ -177,12 +198,95 @@ function textRoutes(d: Db, { method = "GET", query, body }: ApiRequest, [lang, a
   return b;
 }
 
+function templeRoutes(d: Db, { method = "GET", query, body }: ApiRequest, id?: string) {
+  if (method === "GET") {
+    return page(d.temples.filter((t) => t.isActive).sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)), query);
+  }
+  if (method === "POST") {
+    const t = body as Temple;
+    if (d.temples.some((x) => x.id === t.id)) throw new Fail(409, "Already exists", "duplicate");
+    const added = { ...t, imageUrl: url(t.imageKey) };
+    d.temples.push(added);
+    return added;
+  }
+  const i = d.temples.findIndex((t) => t.id === id);
+  if (i < 0) throw new Fail(404, "Temple not found", "temple-not-found");
+  if (method === "DELETE") {
+    d.temples.splice(i, 1);
+    d.festivals = d.festivals.map((f) => (f.templeId === id ? { ...f, templeId: null } : f));
+    return null;
+  }
+  const t = { ...d.temples[i], ...(body as Partial<Temple>) };
+  return (d.temples[i] = { ...t, imageUrl: url(t.imageKey) });
+}
+
+function highlightRoutes(d: Db, { method = "GET", body }: ApiRequest) {
+  if (method === "GET") return [...d.highlights].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
+  const h = { description: null, imageKey: null, link: null, ...(body as Partial<Highlight>) } as Highlight;
+  h.imageUrl = url(h.imageKey);
+  d.highlights = [...d.highlights.filter((x) => x.date !== h.date), h];
+  return h;
+}
+
+function versionRoutes(d: Db, { method = "GET", body }: ApiRequest, action?: string) {
+  if (action === "history") return d.versionHistory;
+  if (method === "GET") return d.version;
+  const { optionalEn, optionalMl, requiredEn, requiredMl, maintenanceEn, maintenanceMl, ...rules } = body as VersionInput;
+  const old = d.version.messages;
+  const text = (k: MessageKind, en?: string, ml?: string) => ({ en: en ?? old[k].en, ml: ml ?? old[k].ml });
+  const at = new Date().toISOString();
+  const { latestVersion, minimumVersion, storeUrl, maintenance, blockBelowMinimum } = { ...d.version, ...rules };
+  const settings = {
+    latestVersion, minimumVersion, storeUrl, maintenance, blockBelowMinimum,
+    messages: {
+      optional: text("optional", optionalEn, optionalMl),
+      required: text("required", requiredEn, requiredMl),
+      maintenance: text("maintenance", maintenanceEn, maintenanceMl),
+    },
+  };
+  d.versionHistory = [{ id: crypto.randomUUID(), settings, changedBy: DEMO_CREDENTIALS.email, createdAt: at }, ...d.versionHistory];
+  return (d.version = { ...settings, source: "database", updatedAt: at, updatedBy: DEMO_CREDENTIALS.email });
+}
+
+function publishLegal(d: Db, slug: string, { body }: ApiRequest) {
+  const input = body as Omit<LegalInput, "slug">;
+  const newest = d.legal.find((x) => x.en.slug === slug)?.en.version ?? 0;
+  if (input.version <= newest) throw new Fail(409, `Version must be higher than ${newest}`, "version-not-new");
+  const base = { slug, version: input.version, effectiveDate: input.effectiveDate };
+  const en = { ...base, ...input.en };
+  d.legal = [...d.legal.filter((x) => x.en.slug !== slug), { en, ml: input.ml ? { ...base, ...input.ml } : en }];
+  return { ...base, requiresConsent: input.requiresConsent ?? null };
+}
+
 function route(d: Db, req: ApiRequest): unknown {
   const [area, ...rest] = req.path.split("/").filter(Boolean).map(decodeURIComponent);
   if (area === "festivals") return festivalRoutes(d, req, rest[0]);
   if (area === "status") return rest[0] === "categories" ? sample.CATEGORIES : postRoutes(d, req, rest[1]);
   if (area === "deities") return sample.DEITIES;
-  if (area === "temples") return page(sample.TEMPLES, req.query);
+  if (area === "session") {
+    if (rest[0] === "me") return { id: "demo", email: DEMO_CREDENTIALS.email, name: "Sample admin", lastLoginAt: null };
+    throw new Fail(400, "The dummy password cannot be changed.", "demo");
+  }
+  if (area === "temples") return templeRoutes(d, req, rest[0]);
+  if (area === "home") return highlightRoutes(d, req);
+  if (area === "legal") {
+    const lang = req.query?.lang === "ml" ? "ml" : "en";
+    if (!rest[0]) return d.legal.map((x) => x[lang]).sort((a, b) => a.slug.localeCompare(b.slug));
+    const doc = d.legal.find((x) => x.en.slug === rest[0]);
+    if (!doc) throw new Fail(404, "Document not found", "legal-not-found");
+    return doc[lang];
+  }
+  if (area === "help") return d.help[req.query?.lang === "ml" ? "ml" : "en"];
+  if (area === "admin") {
+    if (rest[0] === "app-version") return versionRoutes(d, req, rest[1]);
+    if (rest[0] === "legal") return publishLegal(d, rest[1], req);
+    if (rest[0] === "help") {
+      const lang = rest[1] as DocLang;
+      const { contact, faq } = req.body as HelpInput;
+      d.help[lang] = { contact: { ...d.help[lang].contact, ...contact }, faq };
+      return { lang, groups: faq.length };
+    }
+  }
   if (area === "i18n") return textRoutes(d, req, rest);
   if (area === "notifications") {
     if (req.method === "DELETE") return null;

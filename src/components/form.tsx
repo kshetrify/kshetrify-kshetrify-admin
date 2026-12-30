@@ -1,9 +1,11 @@
 "use client";
 
-import { useFormContext, type FieldError } from "react-hook-form";
+import { ArrowUp, Trash2 } from "lucide-react";
+import type { InputHTMLAttributes, ReactNode } from "react";
+import { useFormContext, type FieldError, type RegisterOptions } from "react-hook-form";
 import { LANGS } from "@/lib/text";
 import type { Lang } from "@/api/types";
-import { Field } from "./ui";
+import { Field, IconButton } from "./ui";
 
 /** Reads a field error by path, e.g. "name.ml". */
 export function useFieldError(name: string): string | undefined {
@@ -90,4 +92,45 @@ export function ImageField({ name, label, maxUrl = 120 }: { name: string; label:
       )}
     </Field>
   );
+}
+
+/** A single line, or several with rows. Lengths are checked here so the message can say what to do. */
+export function TextField({ name, label, hint, optional, rows, max, rules, ...rest }: {
+  name: string;
+  label: string;
+  hint?: ReactNode;
+  optional?: boolean;
+  rows?: number;
+  max?: number;
+  rules?: RegisterOptions;
+} & Pick<InputHTMLAttributes<HTMLInputElement>, "type" | "lang" | "inputMode" | "placeholder" | "autoComplete" | "min" | "max" | "disabled">) {
+  const { register } = useFormContext();
+  const error = useFieldError(name);
+  const field = register(name, {
+    ...(!optional && { validate: (v: string) => !!String(v).trim() || `Add the ${label.toLowerCase()}.` }),
+    ...(max && { maxLength: { value: max, message: `Keep this under ${max} characters.` } }),
+    ...rules,
+  });
+  return (
+    <Field label={label} hint={hint} optional={optional} error={error}>
+      {(a) => (rows ? <textarea {...a} {...field} lang={rest.lang} rows={rows} className="input" /> : <input {...rest} {...a} {...field} className="input" />)}
+    </Field>
+  );
+}
+
+/** Move up and remove, for one entry of a list. */
+export function RowTools({ what, first, onUp, onRemove }: { what: string; first: boolean; onUp: () => void; onRemove: () => void }) {
+  return (
+    <span className="flex">
+      {!first && <IconButton label={`Move ${what} up`} onClick={onUp}><ArrowUp aria-hidden /></IconButton>}
+      <IconButton label={`Remove ${what}`} onClick={onRemove}><Trash2 aria-hidden /></IconButton>
+    </span>
+  );
+}
+
+/** The fields whose value differs, so an edit made elsewhere meanwhile is not undone. */
+export function changedFields<T extends object>(before: T, after: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(after).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k as keyof T])),
+  ) as Partial<T>;
 }

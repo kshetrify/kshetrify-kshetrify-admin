@@ -4,7 +4,11 @@ import { mode } from "@/lib/server/config";
 import { fromThisSite, readTokens } from "@/lib/server/session";
 
 /** Parts of the backend the panel uses. Add a name here when a new screen needs it. */
-const ALLOWED = new Set(["deities", "festivals", "i18n", "notifications", "status", "temples"]);
+const ALLOWED = new Set(["deities", "festivals", "help", "home", "i18n", "legal", "notifications", "status", "temples"]);
+/** Under /admin. Never "auth": its answers hold tokens, which only src/app/api/session may handle. */
+const ALLOWED_ADMIN = new Set(["app-version", "help", "legal"]);
+const isAllowed = (path: string[]) =>
+  (path[0] === "admin" ? ALLOWED_ADMIN.has(path[1]) : ALLOWED.has(path[0])) && !path.some((p) => p === "." || p === "..");
 
 /** Passes a request on to the backend with the admin's token, which stays out of the browser's reach. */
 async function forward(req: NextRequest, ctx: RouteContext<"/api/backend/[...path]">) {
@@ -12,7 +16,7 @@ async function forward(req: NextRequest, ctx: RouteContext<"/api/backend/[...pat
   if (req.method !== "GET" && !fromThisSite(req)) return errorJson(403, "Not allowed", "cross-site");
 
   const { path } = await ctx.params;
-  if (!ALLOWED.has(path[0]) || path.some((p) => p === "." || p === "..")) {
+  if (!isAllowed(path)) {
     return errorJson(404, "Not found", "not-found");
   }
   const { access } = await readTokens();

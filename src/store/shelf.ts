@@ -1,13 +1,13 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { SentNotification, StatusPost } from "@/api/types";
+import type { SentNotification, StatusPost, Temple } from "@/api/types";
 
 /*
- * The backend saves hidden and scheduled posts, and sent notifications, but has no address that lists them for
- * an admin. The panel keeps its own copy in this browser so they can still be found, edited and deleted.
+ * The backend saves hidden and scheduled posts, hidden temples and sent notifications, but has no address that
+ * lists them for an admin. The panel keeps its own copy in this browser so they can still be found, edited and deleted.
  * Remove this once the backend can list them (see "Backend gaps" in the README).
  */
-export type Shelf = { posts: StatusPost[]; sent: SentNotification[] };
-const empty: Shelf = { posts: [], sent: [] };
+export type Shelf = { posts: StatusPost[]; sent: SentNotification[]; temples: Temple[] };
+const empty: Shelf = { posts: [], sent: [], temples: [] };
 
 const isHidden = (p: StatusPost) => !p.isPublished || Date.parse(p.publishedAt) > Date.now();
 
@@ -24,6 +24,13 @@ const shelf = createSlice({
     postGone(s, { payload }: PayloadAction<string>) {
       s.posts = s.posts.filter((p) => p.id !== payload);
     },
+    templeSaved(s, { payload }: PayloadAction<Temple>) {
+      s.temples = s.temples.filter((t) => t.id !== payload.id);
+      if (!payload.isActive) s.temples.unshift(payload);
+    },
+    templeGone(s, { payload }: PayloadAction<string>) {
+      s.temples = s.temples.filter((t) => t.id !== payload);
+    },
     notificationSent(s, { payload }: PayloadAction<SentNotification>) {
       s.sent.unshift(payload);
       s.sent = s.sent.slice(0, 200);
@@ -34,7 +41,7 @@ const shelf = createSlice({
   },
 });
 
-export const { loaded, postSaved, postGone, notificationSent, notificationGone } = shelf.actions;
+export const { loaded, postSaved, postGone, templeSaved, templeGone, notificationSent, notificationGone } = shelf.actions;
 export default shelf.reducer;
 
 export const readShelf = (key: string): Shelf => {

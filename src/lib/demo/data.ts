@@ -1,4 +1,6 @@
-import type { Bundle, Deity, Festival, I18nText, StatusCategory, StatusPost, Temple } from "@/api/types";
+import type {
+  Bundle, Deity, DocLang, Festival, Help, Highlight, I18nText, LegalDocument, StatusCategory, StatusPost, Temple, VersionSettings,
+} from "@/api/types";
 import { addDays, todayIst } from "@/lib/dates";
 
 /* Sample content for running without a backend. Check festival dates before using them anywhere real. */
@@ -12,11 +14,46 @@ export const DEITIES: Deity[] = [
   { id: "vishnu", name: t("ശ്രീ മഹാവിഷ്ണു", "Sri Mahavishnu") },
 ];
 
-export const TEMPLES: Temple[] = [
-  { id: "guruvayur", name: t("ഗുരുവായൂർ ക്ഷേത്രം", "Guruvayur Temple") },
-  { id: "sabarimala", name: t("ശബരിമല ക്ഷേത്രം", "Sabarimala Temple") },
-  { id: "vadakkunnathan", name: t("ശ്രീ വടക്കുംനാഥൻ ക്ഷേത്രം", "Sri Vadakkunnathan Temple") },
+const temple = (id: string, sortOrder: number, name: I18nText, location: I18nText, district: string, deityId: string): Temple => ({
+  id, sortOrder, name, location, district, deityId, kind: null, intro: null, darshanTimings: [], phone: null, rating: null,
+  ratingCount: null, lat: null, lon: null, imageKey: null, heroImageKey: null, videoImageKey: null, videoUrl: null,
+  imageUrl: null, isFeatured: true, isActive: true,
+});
+
+export const temples = (): Temple[] => [
+  temple("guruvayur", 0, t("ഗുരുവായൂർ ക്ഷേത്രം", "Guruvayur Temple"), t("ഗുരുവായൂർ, തൃശ്ശൂർ", "Guruvayur, Thrissur"), "thrissur", "vishnu"),
+  temple("sabarimala", 1, t("ശബരിമല ക്ഷേത്രം", "Sabarimala Temple"), t("ശബരിമല, പത്തനംതിട്ട", "Sabarimala, Pathanamthitta"), "pathanamthitta", "ayyappa"),
+  temple("vadakkunnathan", 2, t("ശ്രീ വടക്കുംനാഥൻ ക്ഷേത്രം", "Sri Vadakkunnathan Temple"), t("തൃശ്ശൂർ, കേരളം", "Thrissur, Kerala"), "thrissur", "mahadeva"),
 ];
+
+export const highlights = (): Highlight[] => [
+  { date: todayIst(), title: t("ഇന്നത്തെ വിശേഷം", "Today's highlight"), description: t("ഒരു സാമ്പിൾ വിശേഷം.", "A sample highlight."), imageKey: null, imageUrl: null, link: "/panchangam" },
+];
+
+export const versionSettings = (): VersionSettings => ({
+  latestVersion: "", minimumVersion: "", storeUrl: "https://play.google.com/store/apps/details?id=com.kshetrify.app",
+  maintenance: false, blockBelowMinimum: true,
+  messages: { optional: { en: "", ml: "" }, required: { en: "", ml: "" }, maintenance: { en: "", ml: "" } },
+  source: "environment", updatedAt: null, updatedBy: null,
+});
+
+export const legal = (): Record<DocLang, LegalDocument>[] => [
+  {
+    en: { slug: "privacy-policy", title: "Privacy Policy", version: 1, effectiveDate: "2026-01-01", sections: [{ heading: "Sample", paragraphs: ["Sample text. Replace it with your approved policy."] }] },
+    ml: { slug: "privacy-policy", title: "സ്വകാര്യതാ നയം", version: 1, effectiveDate: "2026-01-01", sections: [{ heading: "സാമ്പിൾ", paragraphs: ["സാമ്പിൾ വാചകം."] }] },
+  },
+];
+
+export const help = (): Record<DocLang, Help> => ({
+  en: {
+    contact: { topLine: "Questions or feedback? Write to us.", replyWithin: "2 working days", email: "support@example.com" },
+    faq: [{ topic: "Account", items: [{ q: "Why do I need a mobile number?", a: "It is how you sign in with a one-time code." }] }],
+  },
+  ml: {
+    contact: { topLine: "ചോദ്യങ്ങളോ അഭിപ്രായങ്ങളോ? ഞങ്ങൾക്ക് എഴുതുക.", replyWithin: "2 പ്രവൃത്തി ദിവസം", email: "support@example.com" },
+    faq: [{ topic: "അക്കൗണ്ട്", items: [{ q: "മൊബൈൽ നമ്പർ എന്തിന്?", a: "ഒറ്റത്തവണ കോഡ് ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യാൻ." }] }],
+  },
+});
 
 const festival = (id: string, date: string, ml: string, en: string, isMajor = false, deityId: string | null = null): Festival => ({
   id, date, name: t(ml, en), isMajor, deityId,

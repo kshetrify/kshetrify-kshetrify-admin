@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { ChevronRight, Heart, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { asApiError, useFestivalsQuery, usePostsQuery, useTextReportQuery } from "@/api";
+import { asApiError, useFestivalsQuery, usePostsQuery, useTextReportQuery, useVersionSettingsQuery } from "@/api";
 import type { Festival, SentNotification, StatusPost } from "@/api/types";
 import { buttonClass, ErrorNote, Loading } from "@/components/ui";
 import { addDays, dateTime, dayOf, daysBetween, longDate, monthYear, relativeDay, shortDate, todayIst, weekdayShort } from "@/lib/dates";
@@ -104,6 +104,7 @@ export function DashboardView() {
   const latest = usePostsQuery({ sort: "latest", page: 1 });
   const popular = usePostsQuery({ sort: "trending", page: 1 });
   const texts = useTextReportQuery();
+  const version = useVersionSettingsQuery();
   const shelf = useShelf();
   const scheduled = waiting(shelf.posts);
 
@@ -133,6 +134,11 @@ export function DashboardView() {
     <div className="space-y-8">
       <h1 className="sr-only">Dashboard</h1>
       {failed && <ErrorNote error={asApiError(failed.error)} onRetry={() => { festivals.refetch(); latest.refetch(); popular.refetch(); texts.refetch(); }} />}
+      {version.data?.maintenance && (
+        <Link href="/app-versions" className="block rounded-lg bg-kumkum px-5 py-4 font-medium text-white hover:bg-kumkum-deep">
+          Maintenance is on: nobody can use the app. Open App versions to turn it off.
+        </Link>
+      )}
       {festivals.data ? <Calendar today={today} festivals={festivals.data} posts={scheduled} sent={shelf.sent} /> : !festivals.error && <Loading rows={6} />}
 
       <div className="grid gap-8 lg:grid-cols-2">

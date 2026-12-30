@@ -3,8 +3,9 @@ import { demoRequest } from "@/lib/demo/server";
 import type { Mode } from "@/lib/server/config";
 import { liveRequest, type ApiRequest } from "./request";
 import type {
-  ApiError, Bundle, BundleVersion, Deity, Festival, FestivalInput, Lang, MissingReport, NotificationInput, Page,
-  PublishResult, SentNotification, StatusCategory, StatusPost, StatusPostInput, Temple,
+  Admin, ApiError, Bundle, BundleVersion, Deity, DocLang, Festival, FestivalInput, Help, HelpInput, Highlight, HighlightInput,
+  Lang, LegalDocument, LegalInput, LegalSummary, MissingReport, NotificationInput, Page, PublishResult, SentNotification,
+  StatusCategory, StatusPost, StatusPostInput, Temple, TempleInput, VersionChange, VersionInput, VersionSettings,
 } from "./types";
 
 /** The one place that decides between the backend and sample data. */
@@ -20,13 +21,75 @@ export type TextChange = { lang: Lang; set?: Record<string, string>; remove?: st
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
-  tagTypes: ["Festival", "Post", "Text"],
+  tagTypes: ["Admin", "Festival", "Help", "Highlight", "Legal", "Post", "Temple", "Text", "Version"],
   refetchOnMountOrArgChange: 60,
   endpoints: (b) => ({
     deities: b.query<Deity[], void>({ query: () => ({ path: "/deities" }) }),
+
+    me: b.query<Admin, void>({ query: () => ({ path: "/session/me" }), providesTags: ["Admin"] }),
+    changePassword: b.mutation<null, { currentPassword: string; newPassword: string }>({
+      query: (body) => ({ path: "/session/password", method: "POST", body }),
+    }),
+
+    /** Every temple the app can see. Hidden ones are not listed by the backend. */
     temples: b.query<Temple[], void>({
-      query: () => ({ path: "/temples", query: { limit: 100 } }),
-      transformResponse: (r: Page<Temple>) => r.items,
+      async queryFn(_arg, _api, _extra, fetchBase) {
+        const items: Temple[] = [];
+        for (let page = 1; ; page++) {
+          const r = await fetchBase({ path: "/temples", query: { page, limit: 100 } });
+          if (r.error) return { error: r.error };
+          const data = r.data as Page<Temple>;
+          items.push(...data.items);
+          if (!data.hasMore) return { data: items };
+        }
+      },
+      providesTags: ["Temple"],
+    }),
+    createTemple: b.mutation<Temple, TempleInput>({
+      query: (body) => ({ path: "/temples", method: "POST", body }),
+      invalidatesTags: ["Temple"],
+    }),
+    updateTemple: b.mutation<Temple, { id: string; changes: Partial<Omit<TempleInput, "id">> }>({
+      query: ({ id, changes }) => ({ path: `/temples/${encodeURIComponent(id)}`, method: "PATCH", body: changes }),
+      invalidatesTags: ["Temple"],
+    }),
+    deleteTemple: b.mutation<null, string>({
+      query: (id) => ({ path: `/temples/${encodeURIComponent(id)}`, method: "DELETE" }),
+      invalidatesTags: ["Temple", "Festival"],
+    }),
+
+    /** The 30 latest days that have one, newest first. */
+    highlights: b.query<Highlight[], void>({ query: () => ({ path: "/home/highlights" }), providesTags: ["Highlight"] }),
+    /** Replaces the whole highlight of that day. */
+    saveHighlight: b.mutation<Highlight, HighlightInput>({
+      query: (body) => ({ path: "/home/highlights", method: "PUT", body }),
+      invalidatesTags: ["Highlight"],
+    }),
+
+    versionSettings: b.query<VersionSettings, void>({ query: () => ({ path: "/admin/app-version" }), providesTags: ["Version"] }),
+    versionHistory: b.query<VersionChange[], void>({
+      query: () => ({ path: "/admin/app-version/history", query: { limit: 30 } }),
+      providesTags: ["Version"],
+    }),
+    saveVersionSettings: b.mutation<VersionSettings, VersionInput>({
+      query: (body) => ({ path: "/admin/app-version", method: "PUT", body }),
+      invalidatesTags: ["Version"],
+    }),
+
+    legalList: b.query<LegalSummary[], void>({ query: () => ({ path: "/legal", query: { lang: "en" } }), providesTags: ["Legal"] }),
+    /** The backend answers in English when a document has no Malayalam. */
+    legalDocument: b.query<LegalDocument, { slug: string; lang: DocLang }>({
+      query: ({ slug, lang }) => ({ path: `/legal/${encodeURIComponent(slug)}`, query: { lang } }),
+      providesTags: ["Legal"],
+    }),
+    publishLegal: b.mutation<unknown, LegalInput>({
+      query: ({ slug, ...body }) => ({ path: `/admin/legal/${encodeURIComponent(slug)}`, method: "PUT", body }),
+      invalidatesTags: ["Legal"],
+    }),
+    help: b.query<Help, DocLang>({ query: (lang) => ({ path: "/help", query: { lang } }), providesTags: ["Help"] }),
+    saveHelp: b.mutation<unknown, HelpInput>({
+      query: ({ lang, ...body }) => ({ path: `/admin/help/${lang}`, method: "PUT", body }),
+      invalidatesTags: ["Help"],
     }),
 
     /** All festivals of a year, or all coming ones. */
@@ -116,7 +179,11 @@ export const api = createApi({
 });
 
 export const {
-  useDeitiesQuery, useTemplesQuery,
+  useDeitiesQuery, useMeQuery, useChangePasswordMutation,
+  useTemplesQuery, useCreateTempleMutation, useUpdateTempleMutation, useDeleteTempleMutation,
+  useHighlightsQuery, useSaveHighlightMutation,
+  useVersionSettingsQuery, useVersionHistoryQuery, useSaveVersionSettingsMutation,
+  useLegalListQuery, useLegalDocumentQuery, usePublishLegalMutation, useHelpQuery, useSaveHelpMutation,
   useFestivalsQuery, useCreateFestivalMutation, useUpdateFestivalMutation, useDeleteFestivalMutation,
   useCategoriesQuery, usePostsQuery, useCreatePostMutation, useUpdatePostMutation, useDeletePostMutation,
   useSendNotificationMutation, useDeleteNotificationMutation,

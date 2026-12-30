@@ -1,6 +1,7 @@
 # Kshetrify admin
 
-The admin panel for the Kshetrify app: festivals, status posts, notifications and app text.
+The admin panel for the Kshetrify app: festivals, temples, daily highlights, status posts, notifications, app text, app
+versions, legal documents and help.
 Next.js, React, TypeScript, Tailwind CSS and Redux Toolkit Query.
 
 ## Run it
@@ -42,8 +43,11 @@ All times are shown and entered in Indian time.
 
 The panel works around these. Each can be removed from the panel once the backend supports it.
 
-- **Listing hidden and scheduled posts, and sent notifications.** The panel remembers the ones saved from the same browser
+- **Listing hidden and scheduled posts, hidden temples, and sent notifications.** The panel remembers the ones saved from the same browser
   (`src/store/shelf.ts`).
 - **Image upload.** Images are set by web address or by the name of a stored image.
 - **Phone alerts at a later time.** The backend sends alerts immediately, so scheduled notifications go without one.
+- **Daily highlights in the app.** The backend stores them, but the app's Home screen does not load them yet.
+- **Consent setting of a legal document.** The backend does not say whether a document asks people to accept it, so the panel
+  offers "Leave as it is".
 - **User numbers.** There is nothing to read them from, so the dashboard does not show any.

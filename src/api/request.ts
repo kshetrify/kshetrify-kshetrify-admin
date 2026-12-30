@@ -65,7 +65,8 @@ async function toError(res: Response): Promise<ApiError> {
 export async function liveRequest({ path, method = "GET", query, body }: ApiRequest): Promise<ApiResult> {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) params.set(k, String(v));
-  const url = `/api/backend${path}${params.size ? `?${params}` : ""}`;
+  // signing in and the account are handled by the panel itself; everything else goes on to the backend
+  const url = `${path.startsWith("/session/") ? "/api" : "/api/backend"}${path}${params.size ? `?${params}` : ""}`;
   const send = () =>
     fetch(url, {
       method,
