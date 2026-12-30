@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@import "@fontsource-variable/anek-malayalam";
+@import "@fontsource-variable/anek-devanagari";
+@import "@fontsource-variable/anek-tamil";
+
+/* Colours come from the app: temple green, kumkum red, brass. One type family, Anek, covers all four scripts. */
+@theme {
+  --color-leaf: #123d32;
+  --color-leaf-deep: #0c2e25;
+  --color-leaf-soft: #e3ece7;
+  --color-kumkum: #8e1b1b;
+  --color-kumkum-deep: #711414;
+  --color-kumkum-soft: #f8e9e7;
+  --color-brass: #c58a32;
+  --color-brass-ink: #7a4f0c;
+  --color-brass-soft: #f8edd8;
+  --color-paper: #f2f5f3;
+  --color-line: #d5dfd9;
+  --color-control: #83948b;
+  --color-ink: #17261f;
+  --color-muted: #52645b;
+  --font-sans: "Anek Malayalam Variable", "Anek Devanagari Variable", "Anek Tamil Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-paper font-sans text-[15px] leading-normal text-ink antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), select, summary, label:has(input[type="checkbox"], input[type="radio"]) { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-kumkum); outline-offset: 2px; }
+  dialog { max-width: none; max-height: none; color: inherit; }
+  dialog::backdrop { background: rgb(12 46 37 / 0.45); }
+}
+
+@layer components {
+  .input {
+    @apply block w-full rounded-md border border-control bg-white px-3 py-2 text-ink placeholder:text-muted;
+  }
+  .input:disabled { @apply bg-paper text-muted; }
+  .input[aria-invalid="true"] { @apply border-kumkum; }
+  textarea.input { @apply resize-y; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open].drawer { animation: slide 0.18s ease-out; }
+  @keyframes slide { from { transform: translateX(2rem); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
